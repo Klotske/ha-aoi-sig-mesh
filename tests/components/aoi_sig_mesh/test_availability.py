@@ -139,16 +139,17 @@ async def test_a_status_from_another_element_marks_the_node_seen_but_not_its_sta
     assert record.state.on is False and record.confirmed.on is False
     assert hass.states.get("light.desk_lamp").state == "off"
 
-    # CTL Temperature does live on element 1: its status applies.
-    temp = encode_opcode(OP_CTL_TEMP_STATUS) + (3500).to_bytes(2, "little") + bytes(2)
+    # CTL Temperature does live on element 1: its status applies (raw 10400 is 4600 K on
+    # the Tuya 800-20000 scale).
+    temp = encode_opcode(OP_CTL_TEMP_STATUS) + (10400).to_bytes(2, "little") + bytes(2)
     sim.send_access(bulb.unicast + 1, CLIENT, temp)
-    await until(lambda: record.state.kelvin == 3500)
+    await until(lambda: record.state.kelvin == 4600)
     # ... and from element 0 it does not.
     record.last_seen = None
-    temp = encode_opcode(OP_CTL_TEMP_STATUS) + (5000).to_bytes(2, "little") + bytes(2)
+    temp = encode_opcode(OP_CTL_TEMP_STATUS) + (18400).to_bytes(2, "little") + bytes(2)
     sim.send_access(bulb.unicast, CLIENT, temp)
     await until(lambda: record.last_seen is not None)
-    assert record.state.kelvin == 3500
+    assert record.state.kelvin == 4600
 
 
 async def test_a_poll_is_skipped_while_the_last_round_still_runs(

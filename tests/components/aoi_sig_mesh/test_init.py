@@ -40,7 +40,7 @@ def storage_key(entry_id: str) -> str:
 async def test_setup_connects_and_reads_every_node(
     hass: HomeAssistant, sim: SimMesh, bulb: SimNode, radio: SimRadio
 ) -> None:
-    bulb.on, bulb.lightness, bulb.kelvin = True, 0x8000, 3000
+    bulb.on, bulb.lightness, bulb.kelvin = True, 0x8000, 2316  # raw for 3000 K on Tuya
     radio.advertise()
     entry = make_entry(("Desk lamp", node_data(bulb)))
     coordinator = await setup_entry(hass, entry)

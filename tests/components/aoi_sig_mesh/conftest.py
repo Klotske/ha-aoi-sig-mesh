@@ -132,6 +132,8 @@ def node_data(
         element_count=sim_node.element_count,
         dev_key=sim_node.dev_key,
         models={ROLE_ONOFF: sim_node.unicast},
+        kelvin_min=sim_node.kelvin_min,
+        kelvin_max=sim_node.kelvin_max,
     )
     if configured:
         node.apply_composition(sim_node.composition())

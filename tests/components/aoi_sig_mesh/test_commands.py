@@ -36,7 +36,7 @@ async def test_turn_on_with_brightness_and_temperature(
 
     await coordinator.async_turn_on(sid, lightness=0x8000, kelvin=3000)
 
-    assert (bulb.on, bulb.lightness, bulb.kelvin) == (True, 0x8000, 3000)
+    assert (bulb.on, bulb.lightness, bulb.kelvin) == (True, 0x8000, 2316)  # 3000 K raw
     state = coordinator.nodes[sid].state
     assert (state.on, state.lightness, state.kelvin) == (True, 0x8000, 3000)
 
@@ -49,21 +49,21 @@ async def test_a_temperature_outside_the_range_is_clamped(
 
     await coordinator.async_turn_on(sid, kelvin=20000)
 
-    assert record.state.kelvin == record.node.kelvin_max
-    assert bulb.kelvin == min(record.node.kelvin_max, bulb.kelvin_max)
+    assert record.state.kelvin == 6500  # physical maximum shown in Home Assistant
+    assert bulb.kelvin == 20000  # the raw maximum of the Tuya 800-20000 scale
 
 
 async def test_the_status_the_bulb_sends_back_is_the_state(
     hass: HomeAssistant, bulb: SimNode, bulb_entry: Any
 ) -> None:
-    """Our range says 6500 K but the bulb stops at 5000 K: its CTL Status wins."""
+    """Our range says 6500 K but the bulb stops at 5000 K (raw 12421): its CTL Status wins."""
     coordinator, sid = lamp(bulb_entry)
-    bulb.kelvin_max = 5000
+    bulb.kelvin_max = 12421
 
     await coordinator.async_turn_on(sid, lightness=0x8000, kelvin=6000)
 
     await until(lambda: coordinator.nodes[sid].state.kelvin == 5000)
-    assert bulb.kelvin == 5000
+    assert bulb.kelvin == 12421
 
 
 async def test_a_seq_block_still_being_saved_is_awaited_then_the_command_retried(
@@ -449,7 +449,7 @@ async def test_an_older_failure_under_a_newer_success_settles_on_what_the_bulb_s
         gates["B"].set()
         await commands["B"]
 
-    assert (bulb.lightness, bulb.kelvin) == (0x4000, 4000)
+    assert (bulb.lightness, bulb.kelvin) == (0x4000, 7368)  # 4000 K raw
     assert record.state == record.confirmed
     assert (record.state.lightness, record.state.kelvin) == (0x4000, 4000)
 
@@ -488,12 +488,12 @@ async def test_an_older_success_keeps_a_newer_pending_commands_optimism(
         await until(lambda: "B" in entered)
         gates["A"].set()
         await commands["A"]
-        assert bulb.kelvin == 4000 and bulb.lightness == 0x4000  # A done, B not sent yet
+        assert bulb.kelvin == 7368 and bulb.lightness == 0x4000  # A done, B not sent yet
         assert record.confirmed.lightness == 0x4000
         assert (record.state.lightness, record.state.kelvin) == (0xBFFF, 4000)  # not settled
         gates["B"].set()
         await commands["B"]
 
-    assert (bulb.lightness, bulb.kelvin) == (0xBFFF, 4000)
+    assert (bulb.lightness, bulb.kelvin) == (0xBFFF, 7368)
     assert record.state == record.confirmed
     assert (record.state.lightness, record.state.kelvin) == (0xBFFF, 4000)

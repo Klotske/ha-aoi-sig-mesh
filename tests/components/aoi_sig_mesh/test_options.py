@@ -147,7 +147,9 @@ async def test_setting_a_node_up_reloads_when_its_capabilities_change(
     lamp = sim.add_node("ctl", unicast=0x00B0, tuya_quirks=True, configured=False)
     lamp.kelvin_min, lamp.kelvin_max = 3000, 5700
     radio.advertise()
-    entry = make_entry(("Desk lamp", {**node_data(lamp), "configured": False}))
+    # The stored range is the old guess; the bulb's own range will replace it.
+    data = {**node_data(lamp), "configured": False, "kelvin_min": 2700, "kelvin_max": 6500}
+    entry = make_entry(("Desk lamp", data))
     first = await setup_entry(hass, entry)
 
     await until(lambda: entry.runtime_data is not first and entry.runtime_data.connected)

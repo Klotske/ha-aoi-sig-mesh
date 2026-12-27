@@ -94,7 +94,7 @@ async def test_color_temperature_goes_to_the_second_element(
 
     await turn(hass, SERVICE_TURN_ON, **{ATTR_COLOR_TEMP_KELVIN: 3000})
 
-    assert bulb.kelvin == 3000
+    assert bulb.kelvin == 2316  # 3000 K on Tuya's raw 800-20000 scale
     assert bulb.received[-1][0] == bulb.unicast + 1
     state = hass.states.get(LAMP)
     assert state.attributes[ATTR_COLOR_MODE] == ColorMode.COLOR_TEMP
@@ -244,8 +244,8 @@ async def test_a_color_temperature_above_the_range_is_clamped(
         for _dst, opcode, params in bulb.received
         if opcode in (OP_CTL_TEMP_SET, OP_CTL_TEMP_SET_UNACK)
     ]
-    assert struct.unpack_from("<H", sets[-1])[0] == KELVIN_DEFAULT_MAX
-    assert bulb.kelvin == KELVIN_DEFAULT_MAX
+    assert struct.unpack_from("<H", sets[-1])[0] == 20000  # raw maximum of the Tuya scale
+    assert bulb.kelvin == 20000
     state = hass.states.get(LAMP)
     assert state.attributes[ATTR_COLOR_TEMP_KELVIN] == KELVIN_DEFAULT_MAX
 
