@@ -50,7 +50,7 @@ from .mesh.network import BeaconOutcome, MeshNetwork
 from .mesh.node import ROLE_HEALTH, ROLE_LIGHTNESS, MeshNode
 from .mesh.pdu import SecureBeacon
 from .mesh.proxy import AccessMessage, ProxyLink
-from .mesh.quirks import Quirk, is_vendor_opcode, quirks_for
+from .mesh.quirks import Quirk, is_vendor_opcode, kelvin_range, quirks_for
 from .store import NetworkStore, StateSaver
 
 if TYPE_CHECKING:
@@ -974,7 +974,8 @@ class MeshCoordinator:
         if lightness is not None:
             record.state.lightness = lightness
         if kelvin is not None and record.node.is_tunable:
-            record.state.kelvin = max(record.node.kelvin_min, min(record.node.kelvin_max, kelvin))
+            low, high = kelvin_range(record.node.kelvin_min, record.node.kelvin_max, record.quirks)
+            record.state.kelvin = max(low, min(high, kelvin))
         generation = self._begin(record)
         await self._async_command(
             record,

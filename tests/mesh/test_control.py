@@ -49,14 +49,14 @@ def node_for(sim_node, **overrides) -> MeshNode:
     return node
 
 
-async def open_link(sim, state=None):
+async def open_link(sim, state=None, quirks=Quirk.NONE):
     network = MeshNetwork(net_key=NET_KEY, app_key=APP_KEY, address=CLIENT)
     state = NodeState() if state is None else state
     link = ProxyLink(
         network,
         sim.connect(),
         dev_key_for=sim.dev_key_for,
-        on_message=lambda message: apply_status(state, message),
+        on_message=lambda message: apply_status(state, message, quirks),
     )
     await link.start()
     return link, state
@@ -239,7 +239,7 @@ def test_tuya_brightness_and_temperature_while_off_sends_onoff_first():
     async def scenario():
         sim = SimMesh()
         bulb = sim.add_node("ctl", tuya_quirks=True)
-        link, state = await open_link(sim)
+        link, state = await open_link(sim, quirks=quirks_for(0x07D0, 0x0280))
         node = node_for(bulb)
         commands = NodeCommands(link, node, quirks_for(node.cid, node.pid), TidCounter())
         await commands.turn_on(currently_on=False, lightness=0x8000, kelvin=3000)
@@ -248,7 +248,8 @@ def test_tuya_brightness_and_temperature_while_off_sends_onoff_first():
             (0x00B0, OP_LIGHTNESS_SET),
             (0x00B1, OP_CTL_TEMP_SET),
         ]
-        assert (bulb.on, bulb.lightness, bulb.kelvin) == (True, 0x8000, 3000)
+        # 3000 K physical is raw 2316 on Tuya's 800-20000 scale; the status maps back.
+        assert (bulb.on, bulb.lightness, bulb.kelvin) == (True, 0x8000, 2316)
         assert (state.on, state.lightness, state.kelvin) == (True, 0x8000, 3000)
 
     run(scenario())
@@ -261,12 +262,12 @@ def test_tuya_brightness_and_temperature_when_on_use_separate_sets():
         sim = SimMesh()
         bulb = sim.add_node("ctl", tuya_quirks=True)
         bulb.on = True
-        link, state = await open_link(sim)
+        link, state = await open_link(sim, quirks=quirks_for(0x07D0, 0x0280))
         node = node_for(bulb)
         commands = NodeCommands(link, node, quirks_for(node.cid, node.pid), TidCounter())
         await commands.turn_on(currently_on=True, lightness=0x2000, kelvin=4000, transition_ms=500)
         assert sets(bulb) == [(0x00B0, OP_LIGHTNESS_SET), (0x00B1, OP_CTL_TEMP_SET)]
-        assert (bulb.on, bulb.lightness, bulb.kelvin) == (True, 0x2000, 4000)
+        assert (bulb.on, bulb.lightness, bulb.kelvin) == (True, 0x2000, 7368)
         assert (state.lightness, state.kelvin) == (0x2000, 4000)
 
     run(scenario())

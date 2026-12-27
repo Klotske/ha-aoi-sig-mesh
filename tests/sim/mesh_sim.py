@@ -483,6 +483,8 @@ class SimMesh:
             tuya_quirks=tuya_quirks,
             has_app_key=configured,
             health=health,
+            # Tuya firmware takes the whole spec CTL range 800-20000 and maps it to 2700-6500 K.
+            **({"kelvin_min": 800, "kelvin_max": 20000} if tuya_quirks else {}),
         )
         if configured:
             node.bind_all()

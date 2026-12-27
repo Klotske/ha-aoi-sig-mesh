@@ -20,6 +20,7 @@ from .const import ROLE_LIGHT
 from .coordinator import MeshCoordinator, NodeRecord
 from .entity import AoiNodeEntity
 from .mesh.node import ROLE_LIGHTNESS
+from .mesh.quirks import kelvin_range
 
 LIGHTNESS_MAX = 0xFFFF
 
@@ -61,8 +62,9 @@ class AoiLight(AoiNodeEntity, LightEntity):
         node = record.node
         if node.is_tunable:
             mode = ColorMode.COLOR_TEMP
-            self._attr_min_color_temp_kelvin = node.kelvin_min
-            self._attr_max_color_temp_kelvin = node.kelvin_max
+            low, high = kelvin_range(node.kelvin_min, node.kelvin_max, record.quirks)
+            self._attr_min_color_temp_kelvin = low
+            self._attr_max_color_temp_kelvin = high
         elif ROLE_LIGHTNESS in node.models:
             mode = ColorMode.BRIGHTNESS
         else:

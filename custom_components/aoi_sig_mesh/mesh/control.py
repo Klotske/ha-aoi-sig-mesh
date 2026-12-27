@@ -32,7 +32,7 @@ from .models import (
 )
 from .node import ROLE_CTL, ROLE_CTL_TEMP, ROLE_HEALTH, ROLE_LIGHTNESS, ROLE_ONOFF, MeshNode
 from .proxy import AccessMessage, ProxyLink
-from .quirks import Quirk
+from .quirks import Quirk, kelvin_range, kelvin_to_raw, raw_to_kelvin
 
 ATTENTION_SECONDS = 5
 ATTENTION_TIMEOUT = 1.0  # per attempt, two attempts: identify falls back to a blink quickly
@@ -110,11 +110,11 @@ def apply_status(
         if message.opcode == OP_CTL_STATUS:
             ctl = parse_ctl_status(message.params)
             _apply_lightness(state, _level(ctl.present_lightness, ctl.target_lightness), quirks)
-            state.kelvin = _level(ctl.present_kelvin, ctl.target_kelvin)
+            state.kelvin = raw_to_kelvin(_level(ctl.present_kelvin, ctl.target_kelvin), quirks)
             return StatusUpdate(ctl.remaining_ms)
         if message.opcode == OP_CTL_TEMP_STATUS:
             temp = parse_ctl_temperature_status(message.params)
-            state.kelvin = _level(temp.present_kelvin, temp.target_kelvin)
+            state.kelvin = raw_to_kelvin(_level(temp.present_kelvin, temp.target_kelvin), quirks)
             return StatusUpdate(temp.remaining_ms)
     except MalformedPDUError:
         return None
@@ -172,7 +172,8 @@ class NodeCommands:
         return self._node.models.get(role, self._node.unicast)
 
     def _clamp(self, kelvin: int) -> int:
-        return max(self._node.kelvin_min, min(self._node.kelvin_max, kelvin))
+        low, high = kelvin_range(self._node.kelvin_min, self._node.kelvin_max, self._quirks)
+        return max(low, min(high, kelvin))
 
     async def _onoff(self, on: bool, transition_ms: int | None = None) -> AccessMessage:
         address = self._address(ROLE_ONOFF)
@@ -196,7 +197,7 @@ class NodeCommands:
             await self._onoff(True, transition_ms)
             return
         if kelvin is not None:
-            kelvin = self._clamp(kelvin)
+            kelvin = kelvin_to_raw(self._clamp(kelvin), self._quirks)
         # A Set while off is ignored by Tuya; a temperature-only Set never turns a light on.
         if not currently_on and (Quirk.ON_BEFORE_SET in self._quirks or lightness is None):
             await self._onoff(True)
