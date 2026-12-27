@@ -10,12 +10,15 @@ class Quirk(enum.Flag):
     OFF_VIA_ONOFF = enum.auto()  # turn off with Generic OnOff OFF instead of Lightness 0
     ON_BEFORE_SET = enum.auto()  # a Lightness/CTL Set while off is ignored: send OnOff ON first
     IGNORE_VENDOR_OPCODES = enum.auto()  # drop vendor messages (Tuya time requests) quietly
+    NO_CTL_SET = enum.auto()  # Light CTL Set is ignored: send Lightness and Temperature apart
 
 
 CID_TUYA = 0x07D0
 
 QUIRKS: dict[tuple[int, int | None], Quirk] = {
-    (CID_TUYA, None): Quirk.OFF_VIA_ONOFF | Quirk.ON_BEFORE_SET | Quirk.IGNORE_VENDOR_OPCODES,
+    (CID_TUYA, None): (
+        Quirk.OFF_VIA_ONOFF | Quirk.ON_BEFORE_SET | Quirk.IGNORE_VENDOR_OPCODES | Quirk.NO_CTL_SET
+    ),
 }
 
 VENDOR_OPCODE_MIN = 0xC00000

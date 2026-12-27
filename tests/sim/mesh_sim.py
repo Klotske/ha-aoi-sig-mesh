@@ -339,7 +339,8 @@ class SimNode:
         if self.kind != "ctl":
             return []
         if opcode in (OP_CTL_GET, OP_CTL_SET, OP_CTL_SET_UNACK):
-            if opcode != OP_CTL_GET:
+            # Tuya firmware ignores the combined Light CTL Set (it still answers).
+            if opcode != OP_CTL_GET and not self.tuya_quirks:
                 lightness, kelvin = struct.unpack_from("<HH", params)
                 if self._set_level(lightness):
                     self.kelvin = self._clamp_kelvin(kelvin)

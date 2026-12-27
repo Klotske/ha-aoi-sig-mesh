@@ -243,9 +243,31 @@ def test_tuya_brightness_and_temperature_while_off_sends_onoff_first():
         node = node_for(bulb)
         commands = NodeCommands(link, node, quirks_for(node.cid, node.pid), TidCounter())
         await commands.turn_on(currently_on=False, lightness=0x8000, kelvin=3000)
-        assert sets(bulb) == [(0x00B0, OP_ONOFF_SET), (0x00B0, OP_CTL_SET)]
+        assert sets(bulb) == [
+            (0x00B0, OP_ONOFF_SET),
+            (0x00B0, OP_LIGHTNESS_SET),
+            (0x00B1, OP_CTL_TEMP_SET),
+        ]
         assert (bulb.on, bulb.lightness, bulb.kelvin) == (True, 0x8000, 3000)
         assert (state.on, state.lightness, state.kelvin) == (True, 0x8000, 3000)
+
+    run(scenario())
+
+
+def test_tuya_brightness_and_temperature_when_on_use_separate_sets():
+    """The combined Light CTL Set is ignored by Tuya: both values go apart even when on."""
+
+    async def scenario():
+        sim = SimMesh()
+        bulb = sim.add_node("ctl", tuya_quirks=True)
+        bulb.on = True
+        link, state = await open_link(sim)
+        node = node_for(bulb)
+        commands = NodeCommands(link, node, quirks_for(node.cid, node.pid), TidCounter())
+        await commands.turn_on(currently_on=True, lightness=0x2000, kelvin=4000, transition_ms=500)
+        assert sets(bulb) == [(0x00B0, OP_LIGHTNESS_SET), (0x00B1, OP_CTL_TEMP_SET)]
+        assert (bulb.on, bulb.lightness, bulb.kelvin) == (True, 0x2000, 4000)
+        assert (state.lightness, state.kelvin) == (0x2000, 4000)
 
     run(scenario())
 

@@ -200,17 +200,19 @@ class NodeCommands:
         # A Set while off is ignored by Tuya; a temperature-only Set never turns a light on.
         if not currently_on and (Quirk.ON_BEFORE_SET in self._quirks or lightness is None):
             await self._onoff(True)
-        if lightness is not None and kelvin is not None:
+        if lightness is not None and kelvin is not None and Quirk.NO_CTL_SET not in self._quirks:
             address = models[ROLE_CTL]
             tid = self._tids.next(address)
             access = ctl_set(lightness, kelvin, tid, transition_ms=transition_ms)
             await self._link.request(address, access, OP_CTL_STATUS)
-        elif lightness is not None:
+            return
+        # Tuya ignores the combined Light CTL Set, so both values go in separate Sets.
+        if lightness is not None:
             address = models[ROLE_LIGHTNESS]
             tid = self._tids.next(address)
             access = lightness_set(lightness, tid, transition_ms=transition_ms)
             await self._link.request(address, access, OP_LIGHTNESS_STATUS)
-        elif kelvin is not None:
+        if kelvin is not None:
             address = models[ROLE_CTL_TEMP]
             tid = self._tids.next(address)
             access = ctl_temperature_set(kelvin, tid, transition_ms=transition_ms)

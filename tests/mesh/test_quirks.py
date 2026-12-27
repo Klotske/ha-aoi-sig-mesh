@@ -9,6 +9,7 @@ def test_tuya_wildcard_covers_every_pid():
         assert Quirk.OFF_VIA_ONOFF in flags
         assert Quirk.ON_BEFORE_SET in flags
         assert Quirk.IGNORE_VENDOR_OPCODES in flags
+        assert Quirk.NO_CTL_SET in flags
 
 
 def test_unknown_vendor_and_missing_cid_follow_the_spec():
