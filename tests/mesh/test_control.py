@@ -85,6 +85,21 @@ def test_apply_status_prefers_target_and_keeps_lightness_while_off():
     assert state.on is False
 
 
+def test_tuya_lightness_status_does_not_mark_an_off_light_on():
+    """Tuya keeps reporting its stored Lightness while off: only OnOff says it is on."""
+    state = NodeState()
+    tuya = quirks_for(0x07D0, 0x0300)  # CID_TUYA, the Maytoni track lamp's CID/PID
+    assert Quirk.OFF_VIA_ONOFF in tuya
+    apply_status(state, msg(OP_ONOFF_STATUS, "00"), tuya)
+    assert apply_status(state, msg(OP_LIGHTNESS_STATUS, "0040"), tuya) == StatusUpdate(None)
+    assert (state.on, state.lightness) == (False, 0x4000)
+    apply_status(state, msg(OP_CTL_STATUS, "00408c0a"), tuya)
+    assert (state.on, state.lightness) == (False, 0x4000)
+    apply_status(state, msg(OP_ONOFF_STATUS, "01"), tuya)
+    apply_status(state, msg(OP_LIGHTNESS_STATUS, "0080"), tuya)
+    assert (state.on, state.lightness) == (True, 0x8000)
+
+
 def test_apply_status_ignores_other_and_malformed_messages():
     state = NodeState()
     assert apply_status(state, msg(0x8007, "05")) is None

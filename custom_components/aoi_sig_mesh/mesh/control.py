@@ -59,12 +59,15 @@ def _level(present: int, target: int | None) -> int:
     return present if target is None else target
 
 
-def _apply_lightness(state: NodeState, lightness: int) -> None:
+def _apply_lightness(state: NodeState, lightness: int, quirks: Quirk = Quirk.NONE) -> None:
     if lightness == 0:
         state.on = False
-    else:
+        return
+    # A Tuya node keeps reporting its stored level while off, so on/off there comes only
+    # from Generic OnOff Status (Quirk.OFF_VIA_ONOFF).
+    if Quirk.OFF_VIA_ONOFF not in quirks:
         state.on = True
-        state.lightness = lightness
+    state.lightness = lightness
 
 
 STATUS_ROLES = {
@@ -86,11 +89,14 @@ def status_is_for(node: MeshNode, message: AccessMessage) -> bool:
     return role is None or node.models.get(role, node.unicast) == message.src
 
 
-def apply_status(state: NodeState, message: AccessMessage) -> StatusUpdate | None:
+def apply_status(
+    state: NodeState, message: AccessMessage, quirks: Quirk = Quirk.NONE
+) -> StatusUpdate | None:
     """Fold one status message into ``state``. Returns None for anything that is not a status.
 
     During a transition the target value wins, so the UI shows where the node is heading.
     Lightness 0 means off; the last non-zero lightness is kept for the next turn-on.
+    ``quirks`` are the node's vendor behaviours (see ``mesh.quirks``).
     """
     try:
         if message.opcode == OP_ONOFF_STATUS:
@@ -99,11 +105,11 @@ def apply_status(state: NodeState, message: AccessMessage) -> StatusUpdate | Non
             return StatusUpdate(onoff.remaining_ms)
         if message.opcode == OP_LIGHTNESS_STATUS:
             light = parse_lightness_status(message.params)
-            _apply_lightness(state, _level(light.present, light.target))
+            _apply_lightness(state, _level(light.present, light.target), quirks)
             return StatusUpdate(light.remaining_ms)
         if message.opcode == OP_CTL_STATUS:
             ctl = parse_ctl_status(message.params)
-            _apply_lightness(state, _level(ctl.present_lightness, ctl.target_lightness))
+            _apply_lightness(state, _level(ctl.present_lightness, ctl.target_lightness), quirks)
             state.kelvin = _level(ctl.present_kelvin, ctl.target_kelvin)
             return StatusUpdate(ctl.remaining_ms)
         if message.opcode == OP_CTL_TEMP_STATUS:
